@@ -450,4 +450,164 @@ fun KronoAppScreen() {
                             Button(
                                 onClick = {
                                     theme = t
-                                    Kr
+                                                       KronoStore.saveTheme(context, t)
+                                    syncWidget()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSelected) accentColor else Color(0xFF1A1A24),
+                                    contentColor = if (isSelected) Color.Black else Color.White
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Text(t, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("2. Companion (Teddy / Anime)", color = Color.Gray, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val companions = listOf("Teddy" to "🧸 Teddy", "Ayano" to "♟️ Ayano", "Kai" to "🔥 Kai", "Off" to "✖️ Off")
+                companions.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { (id, label) ->
+                            val isSelected = companion == id
+                            Button(
+                                onClick = {
+                                    companion = id
+                                    KronoStore.saveCompanion(context, id)
+                                    syncWidget()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSelected) accentColor else Color(0xFF1A1A24),
+                                    contentColor = if (isSelected) Color.Black else Color.White
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Text(label, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                Text("3. Habit Goal", color = Color.Gray, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = goal,
+                    onValueChange = {
+                        goal = it
+                        KronoStore.saveGoal(context, it)
+                        syncWidget()
+                    },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = accentColor,
+                        unfocusedBorderColor = Color(0xFF2E2E3E),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // One-Tap Pin Widget Button
+                Button(
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val appWidgetManager = AppWidgetManager.getInstance(context)
+                            val myProvider = ComponentName(context, KronoWidgetReceiver::class.java)
+                            if (appWidgetManager.isRequestPinAppWidgetSupported) {
+                                appWidgetManager.requestPinAppWidget(myProvider, null, null)
+                            } else {
+                                Toast.makeText(context, "Long-press Home Screen -> Widgets -> Krono Widget", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF232332), contentColor = Color.White),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    Text("📌 Add Widget to Home Screen", fontWeight = FontWeight.Bold)
+                }
+
+            } else {
+                // ================= TAB 3: IN-APP AUTO UPDATE =================
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF14141C)),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("🚀", fontSize = 40.sp)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("Krono App v$currentVersion", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(updateStatus, color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Center)
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        if (updateUrl != null) {
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(updateUrl))
+                                    context.startActivity(intent)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.Black),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(50.dp)
+                            ) {
+                                Text("⬇️ Download Update v$latestVersionFound", fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    updateStatus = "Checking GitHub Releases..."
+                                    scope.launch(Dispatchers.IO) {
+                                        try {
+                                            val jsonStr = URL("https://api.github.com/repos/deepak93058765-ops/Krono-App/releases/latest").readText()
+                                            val json = JSONObject(jsonStr)
+                                            val tag = json.optString("tag_name", "").replace("v", "")
+                                            val htmlUrl = json.optString("html_url", "")
+                                            if (tag.isNotEmpty() && tag != currentVersion) {
+                                                latestVersionFound = tag
+                                                updateUrl = htmlUrl
+                                                updateStatus = "New version v$tag is available!"
+                                            } else {
+                                                updateStatus = "You are on the latest version (v$currentVersion) ✅"
+                                            }
+                                        } catch (_: Exception) {
+                                            updateStatus = "No new release found yet (Current: v$currentVersion)"
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.Black),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(50.dp)
+                            ) {
+                                Text("🔄 Check for Updates", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(30.dp))
+        }
+    }
+}
+
